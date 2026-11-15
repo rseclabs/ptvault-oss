@@ -321,10 +321,8 @@ async function renderEngagementsGrid(engagements) {
         return;
     }
 
-    // Fetch stats for all engagements in parallel
-    const statsPromises = engagements.map(eng => getStatsForEngagement(eng.id));
-    const allStats = await Promise.all(statsPromises);
-
+    // Draw the list now; vulnerability counts need every evidence row of each
+    // engagement, which can take a long time, so they fill in per card after.
     const ledgerHead = `
         <div class="engagement-ledger-head" aria-hidden="true">
             <span>Engagement</span><span>Client and dates</span><span>Vulnerabilities</span>
@@ -333,9 +331,6 @@ async function renderEngagementsGrid(engagements) {
         // Stored values: the class takes only a known status, the label is escaped (H-17).
         const statusClass = ['active', 'completed', 'archived'].includes(eng.status) ? eng.status : 'active';
         const statusLabel = eng.status ? escapeHtml(eng.status.charAt(0).toUpperCase() + eng.status.slice(1)) : 'Active';
-        const stats = allStats[index];
-        const totalVulns = stats.critical + stats.high + stats.medium + stats.low;
-
         return `
             <div class="engagement-card ${AppState.activeEngagement?.id === eng.id ? 'active' : ''}"
                  data-id="${eng.id}" role="button" tabindex="0"
@@ -373,11 +368,7 @@ async function renderEngagementsGrid(engagements) {
                 <div class="engagement-card-stats">
                     <span class="stats-label">Vulnerabilities:</span>
                     <div class="stats-badges">
-                        ${stats.critical > 0 ? `<span class="stat-badge stat-critical" title="Critical"><span class="measured">${stats.critical}</span> critical</span>` : ''}
-                        ${stats.high > 0 ? `<span class="stat-badge stat-high" title="High"><span class="measured">${stats.high}</span> high</span>` : ''}
-                        ${stats.medium > 0 ? `<span class="stat-badge stat-medium" title="Medium"><span class="measured">${stats.medium}</span> medium</span>` : ''}
-                        ${stats.low > 0 ? `<span class="stat-badge stat-low" title="Low"><span class="measured">${stats.low}</span> low</span>` : ''}
-                        ${totalVulns === 0 ? `<span class="stat-badge stat-none">None</span>` : ''}
+                        <span class="stat-badge stat-none">…</span>
                     </div>
                 </div>
                 <div class="engagement-card-footer">
@@ -385,6 +376,23 @@ async function renderEngagementsGrid(engagements) {
             </div>
         `;
     }).join('');
+
+    engagements.forEach(eng => {
+        refreshEngagementCardStats(eng.id).catch(err =>
+            console.warn(`Failed to load stats for engagement ${eng.id}:`, err));
+    });
+}
+
+/** Severity badges for an engagement row. */
+function renderEngagementStatBadges(stats) {
+    const totalVulns = stats.critical + stats.high + stats.medium + stats.low;
+    return `
+        ${stats.critical > 0 ? `<span class="stat-badge stat-critical" title="Critical"><span class="measured">${stats.critical}</span> critical</span>` : ''}
+        ${stats.high > 0 ? `<span class="stat-badge stat-high" title="High"><span class="measured">${stats.high}</span> high</span>` : ''}
+        ${stats.medium > 0 ? `<span class="stat-badge stat-medium" title="Medium"><span class="measured">${stats.medium}</span> medium</span>` : ''}
+        ${stats.low > 0 ? `<span class="stat-badge stat-low" title="Low"><span class="measured">${stats.low}</span> low</span>` : ''}
+        ${totalVulns === 0 ? `<span class="stat-badge stat-none">None</span>` : ''}
+    `;
 }
 
 /**
@@ -723,17 +731,12 @@ async function refreshEngagementCardStats(engagementId) {
     if (!card) return;
 
     const stats = await getStatsForEngagement(engagementId);
-    const totalVulns = stats.critical + stats.high + stats.medium + stats.low;
 
-    const statsContainer = card.querySelector('.engagement-card-stats .stats-badges');
+    // Look the card up again: the grid may have been redrawn while waiting.
+    const current = document.querySelector(`.engagement-card[data-id="${engagementId}"]`);
+    const statsContainer = current && current.querySelector('.engagement-card-stats .stats-badges');
     if (statsContainer) {
-        statsContainer.innerHTML = `
-            ${stats.critical > 0 ? `<span class="stat-badge stat-critical" title="Critical">${stats.critical}</span>` : ''}
-            ${stats.high > 0 ? `<span class="stat-badge stat-high" title="High">${stats.high}</span>` : ''}
-            ${stats.medium > 0 ? `<span class="stat-badge stat-medium" title="Medium">${stats.medium}</span>` : ''}
-            ${stats.low > 0 ? `<span class="stat-badge stat-low" title="Low">${stats.low}</span>` : ''}
-            ${totalVulns === 0 ? `<span class="stat-badge stat-none">None</span>` : ''}
-        `;
+        statsContainer.innerHTML = renderEngagementStatBadges(stats);
     }
 }
 
