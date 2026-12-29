@@ -10,6 +10,7 @@ they are marked reviewed.
 """
 
 import io
+import json
 import os
 import zipfile
 
@@ -93,6 +94,15 @@ def test_only_admins_can_download(dl, user):
     resp = dl.client_for(user, active_engagement=ENGAGEMENT_A).post('/api/testplans/atomics/download')
     assert resp.status_code == 403
     assert dl.requested == []
+
+
+def test_stream_leaves_transfer_encoding_to_the_server(dl):
+    """The server adds the header itself; a second one makes nginx answer 502."""
+    resp = dl.client_for('admin', active_engagement=ENGAGEMENT_A).post('/api/testplans/atomics/download')
+    assert resp.status_code == 200
+    assert 'Transfer-Encoding' not in resp.headers
+    stages = [json.loads(line) for line in resp.get_data(as_text=True).splitlines()]
+    assert stages[-1]['stage'] == 'complete', stages[-1]
 
 
 # ------------------------------------------------------------------ pinned, verified download

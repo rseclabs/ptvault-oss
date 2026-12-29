@@ -35,8 +35,9 @@ export const TestPlansAPI = {
                 )
             }).then(response => {
                 if (!response.ok) {
-                    return response.json().then(data => {
-                        reject(new Error(data.error || 'Download failed'));
+                    // A proxy or rate-limit error page is HTML, not JSON
+                    return response.json().catch(() => ({})).then(data => {
+                        reject(new Error(data.error || `Download failed (HTTP ${response.status})`));
                     });
                 }
 
@@ -58,10 +59,9 @@ export const TestPlansAPI = {
 
                             if (lastProgress && lastProgress.stage === 'complete') {
                                 resolve(lastProgress);
-                            } else if (lastProgress) {
-                                resolve({ success: true, ...lastProgress });
                             } else {
-                                resolve({ success: true });
+                                reject(new Error((lastProgress && lastProgress.error) ||
+                                    'The download was interrupted before it finished'));
                             }
                             return;
                         }

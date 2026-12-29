@@ -183,8 +183,9 @@ def download_atomics():
             'Cache-Control': 'no-cache, no-store, must-revalidate',
             'Pragma': 'no-cache',
             'Expires': '0',
-            'X-Accel-Buffering': 'no',
-            'Transfer-Encoding': 'chunked'
+            'X-Accel-Buffering': 'no'
+            # No Transfer-Encoding here: the server adds it. Sent twice, nginx
+            # answers 502 and strict clients cannot read the stream.
         }
     )
     response.implicit_sequence_conversion = False
