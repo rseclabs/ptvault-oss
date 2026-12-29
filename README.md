@@ -1,4 +1,5 @@
-[![How it works](https://www.gitskins.com/api/badge/diagram?repo=rseclabs/ptvault-oss)](https://www.gitskins.com/rseclabs/ptvault-oss)
+
+
 
 # PTVault - Penetration Testing Evidence Manager
 
